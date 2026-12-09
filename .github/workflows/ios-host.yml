@@ -18,13 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 拉取同一份页面（GitCode 上的 Examples 产物）
+      - name: 从 GitCode 仓拉同一份页面
         run: |
           set -o pipefail
+          git clone --depth 1 https://gitcode.com/CPF-Moonbit/Examples.git page 2>&1 | tee -a ci.log
           mkdir -p dist
-          curl -fL --retry 5 --retry-all-errors --retry-delay 3 \
-            "https://raw.gitcode.com/CPF-Moonbit/Examples/raw/main/dist/gallery-sm.html" \
-            -o dist/gallery-sm.html 2>&1 | tee -a ci.log
+          cp page/dist/gallery-sm.html dist/gallery-sm.html 2>&1 | tee -a ci.log
           ls -l dist/gallery-sm.html 2>&1 | tee -a ci.log
           test "$(wc -c < dist/gallery-sm.html)" -gt 100000
 
@@ -69,7 +68,7 @@ jobs:
           git diff --cached --quiet || git commit -m "ci: iOS 失败日志 [skip ci]" || true
           git push || true
 
-      - name: 把截图与日志提交回仓库
+      - name: 把截图提交回仓库
         if: success()
         run: |
           git config user.name "github-actions[bot]"
