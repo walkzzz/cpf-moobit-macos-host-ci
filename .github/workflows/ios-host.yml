@@ -1,0 +1,67 @@
+name: ios-host
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-host.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  host:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉取同一份页面（GitCode 上的 Examples 产物）
+        run: |
+          mkdir -p dist
+          curl -fL --retry 3 \
+            "https://api.gitcode.com/api/v5/repos/CPF-Moonbit/Examples/raw/dist/gallery-sm.html?ref=main" \
+            -o dist/gallery-sm.html
+          ls -l dist/gallery-sm.html
+
+      - name: 编译并打包 .app
+        run: bash ios/build.sh "$PWD/dist/gallery-sm.html"
+
+      - name: 启动模拟器并安装
+        run: |
+          set -euo pipefail
+          DEV="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 15 \(' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          if [ -z "${DEV:-}" ]; then
+            DEV="$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          fi
+          echo "DEV=$DEV"
+          echo "DEV=$DEV" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3
+          xcrun simctl install "$DEV" ios/build/CpfHost.app
+          xcrun simctl launch "$DEV" com.cpf.moonbit.ioshost
+
+      - name: 截整屏
+        run: |
+          set -euo pipefail
+          sleep 8
+          xcrun simctl io "$DEV" screenshot dist/ios-gallery-393.png
+          ls -l dist/ios-gallery-393.png
+
+      - name: 上传截图
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-gallery-393
+          path: dist/ios-gallery-393.png
+          if-no-files-found: error
+
+      - name: 把截图提交回仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/ios-gallery-393.png
+          git diff --cached --quiet || git commit -m "ci: iOS 宿主截图 [skip ci]"
+          git push
