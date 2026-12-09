@@ -22,9 +22,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist
-          curl -fL --retry 3 \
-            "https://api.gitcode.com/api/v5/repos/CPF-Moonbit/Examples/raw/dist/gallery-sm.html?ref=main" \
-            -o dist/gallery-sm.html 2>&1 | tee -a ci.log
+          curl -fL --retry 3 "https://api.gitcode.com/api/v5/repos/CPF-Moonbit/Examples/raw/dist/gallery-sm.html?ref=main" -o dist/gallery-sm.html 2>&1 | tee -a ci.log
           ls -l dist/gallery-sm.html 2>&1 | tee -a ci.log
 
       - name: 编译并打包 .app
@@ -34,24 +32,7 @@ jobs:
         run: |
           set -euxo pipefail
           xcrun simctl list devices available 2>&1 | head -40 | tee -a ci.log
-          DEV="$(python3 - <<'PY'
-import json, subprocess
-raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
-data = json.loads(raw)["devices"]
-for runtime, devices in data.items():
-    if "iOS" not in runtime:
-        continue
-    for d in devices:
-        if d.get("isAvailable") and d["name"] == "iPhone 15":
-            print(d["udid"]); raise SystemExit
-for runtime, devices in data.items():
-    if "iOS" not in runtime:
-        continue
-    for d in devices:
-        if d.get("isAvailable") and d["name"].startswith("iPhone"):
-            print(d["udid"]); raise SystemExit
-PY
-)"
+          DEV="$(xcrun simctl list devices available | grep -m1 iPhone | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
           echo "DEV=[$DEV]" | tee -a ci.log
           test -n "$DEV"
           echo "DEV=$DEV" >> "$GITHUB_ENV"
