@@ -20,19 +20,20 @@ jobs:
 
       - name: 拉取同一份页面（GitCode 上的 Examples 产物）
         run: |
+          set -o pipefail
           mkdir -p dist
           curl -fL --retry 3 \
             "https://api.gitcode.com/api/v5/repos/CPF-Moonbit/Examples/raw/dist/gallery-sm.html?ref=main" \
-            -o dist/gallery-sm.html
-          ls -l dist/gallery-sm.html
+            -o dist/gallery-sm.html 2>&1 | tee -a ci.log
+          ls -l dist/gallery-sm.html 2>&1 | tee -a ci.log
 
       - name: 编译并打包 .app
-        run: bash ios/build.sh "$PWD/dist/gallery-sm.html"
+        run: bash ios/build.sh "$PWD/dist/gallery-sm.html" 2>&1 | tee -a ci.log
 
       - name: 启动模拟器并安装
         run: |
           set -euxo pipefail
-          xcrun simctl list devices available | head -40
+          xcrun simctl list devices available 2>&1 | head -40 | tee -a ci.log
           DEV="$(python3 - <<'PY'
 import json, subprocess
 raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
@@ -51,21 +52,21 @@ for runtime, devices in data.items():
             print(d["udid"]); raise SystemExit
 PY
 )"
-          echo "DEV=[$DEV]"
+          echo "DEV=[$DEV]" | tee -a ci.log
           test -n "$DEV"
           echo "DEV=$DEV" >> "$GITHUB_ENV"
-          xcrun simctl boot "$DEV" || true
-          xcrun simctl bootstatus "$DEV" -b
-          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 || true
-          xcrun simctl install "$DEV" ios/build/CpfHost.app
-          xcrun simctl launch "$DEV" com.cpf.moonbit.ioshost
+          xcrun simctl boot "$DEV" 2>&1 | tee -a ci.log || true
+          xcrun simctl bootstatus "$DEV" -b 2>&1 | tee -a ci.log
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 2>&1 | tee -a ci.log || true
+          xcrun simctl install "$DEV" ios/build/CpfHost.app 2>&1 | tee -a ci.log
+          xcrun simctl launch "$DEV" com.cpf.moonbit.ioshost 2>&1 | tee -a ci.log
 
       - name: 截整屏
         run: |
           set -euo pipefail
           sleep 8
-          xcrun simctl io "$DEV" screenshot dist/ios-gallery-393.png
-          ls -l dist/ios-gallery-393.png
+          xcrun simctl io "$DEV" screenshot dist/ios-gallery-393.png 2>&1 | tee -a ci.log
+          ls -l dist/ios-gallery-393.png 2>&1 | tee -a ci.log
 
       - name: 上传截图
         if: always()
@@ -74,6 +75,15 @@ PY
           name: ios-gallery-393
           path: dist/ios-gallery-393.png
           if-no-files-found: warn
+
+      - name: 失败时把日志提交回仓库
+        if: failure()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ci.log || true
+          git diff --cached --quiet || git commit -m "ci: iOS 失败日志 [skip ci]" || true
+          git push || true
 
       - name: 把截图提交回仓库
         if: success()
