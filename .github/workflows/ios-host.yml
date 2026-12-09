@@ -22,8 +22,11 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist
-          curl -fL --retry 3 "https://api.gitcode.com/api/v5/repos/CPF-Moonbit/Examples/raw/dist/gallery-sm.html?ref=main" -o dist/gallery-sm.html 2>&1 | tee -a ci.log
+          curl -fL --retry 5 --retry-all-errors --retry-delay 3 \
+            "https://raw.gitcode.com/CPF-Moonbit/Examples/raw/main/dist/gallery-sm.html" \
+            -o dist/gallery-sm.html 2>&1 | tee -a ci.log
           ls -l dist/gallery-sm.html 2>&1 | tee -a ci.log
+          test "$(wc -c < dist/gallery-sm.html)" -gt 100000
 
       - name: 编译并打包 .app
         run: bash ios/build.sh "$PWD/dist/gallery-sm.html" 2>&1 | tee -a ci.log
@@ -66,7 +69,7 @@ jobs:
           git diff --cached --quiet || git commit -m "ci: iOS 失败日志 [skip ci]" || true
           git push || true
 
-      - name: 把截图提交回仓库
+      - name: 把截图与日志提交回仓库
         if: success()
         run: |
           git config user.name "github-actions[bot]"
