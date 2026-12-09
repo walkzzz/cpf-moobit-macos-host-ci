@@ -12,12 +12,6 @@ permissions:
   contents: write
 
 jobs:
-  probe:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: echo "ubuntu runner ok"
-
   host:
     runs-on: macos-13
     timeout-minutes: 20
