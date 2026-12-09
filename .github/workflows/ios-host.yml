@@ -30,11 +30,14 @@ jobs:
       - name: 编译并打包 .app
         run: bash ios/build.sh "$PWD/dist/gallery-sm.html" 2>&1 | tee -a ci.log
 
-      - name: 启动模拟器并安装
+      - name: 启动 iPhone 16 Pro 模拟器并安装
         run: |
           set -euxo pipefail
           xcrun simctl list devices available 2>&1 | head -40 | tee -a ci.log
-          DEV="$(xcrun simctl list devices available | grep -m1 iPhone | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          DEV="$(xcrun simctl list devices available | grep -m1 'iPhone 16 Pro' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          if [ -z "$DEV" ]; then
+            DEV="$(xcrun simctl list devices available | grep -m1 iPhone | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
+          fi
           echo "DEV=[$DEV]" | tee -a ci.log
           test -n "$DEV"
           echo "DEV=$DEV" >> "$GITHUB_ENV"
@@ -48,15 +51,15 @@ jobs:
         run: |
           set -euo pipefail
           sleep 8
-          xcrun simctl io "$DEV" screenshot dist/ios-gallery-393.png 2>&1 | tee -a ci.log
-          ls -l dist/ios-gallery-393.png 2>&1 | tee -a ci.log
+          xcrun simctl io "$DEV" screenshot dist/ios-gallery-402.png 2>&1 | tee -a ci.log
+          ls -l dist/ios-gallery-402.png 2>&1 | tee -a ci.log
 
       - name: 上传截图
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ios-gallery-393
-          path: dist/ios-gallery-393.png
+          name: ios-gallery-402
+          path: dist/ios-gallery-402.png
           if-no-files-found: warn
 
       - name: 失败时把日志提交回仓库
@@ -73,6 +76,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/ios-gallery-393.png
+          git add dist/ios-gallery-402.png
           git diff --cached --quiet || git commit -m "ci: iOS 宿主截图 [skip ci]"
           git push
