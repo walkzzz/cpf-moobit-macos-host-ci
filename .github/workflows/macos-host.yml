@@ -1,0 +1,52 @@
+name: macos-host
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - ".github/workflows/macos-host.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  host:
+    runs-on: macos-14
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 拉取同一份页面（GitCode 上的 Examples 产物）
+        run: |
+          mkdir -p dist
+          curl -fL --retry 3 \
+            "https://api.gitcode.com/api/v5/repos/CPF-Moonbit/Examples/raw/dist/gallery-sm.html?ref=main" \
+            -o dist/gallery-sm.html
+          ls -l dist/gallery-sm.html
+
+      - name: 编译宿主
+        run: bash macos/build.sh
+
+      - name: 加载页面并截图
+        run: |
+          ./macos/CpfHostMac \
+            --page "$PWD/dist/gallery-sm.html" \
+            --shot "$PWD/dist/macos-gallery-412.png" \
+            --width 412 --height 839
+
+      - name: 上传截图
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-gallery-412
+          path: dist/macos-gallery-412.png
+          if-no-files-found: error
+
+      - name: 把截图提交回仓库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/macos-gallery-412.png
+          git diff --cached --quiet || git commit -m "ci: macOS 宿主截图 [skip ci]"
+          git push
