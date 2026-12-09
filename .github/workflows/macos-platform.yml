@@ -33,21 +33,24 @@ jobs:
 
       - name: 原生测试
         run: |
+          set -o pipefail
           export PATH="$HOME/.moon/bin:$PATH"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
           cd platform
-          moon test --target native
+          moon test --target native | tee "$GITHUB_WORKSPACE/dist/macos-test.txt"
 
       - name: 桌面探针
         run: |
+          set -o pipefail
           export PATH="$HOME/.moon/bin:$PATH"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cd platform
           moon run --target native cmd/desktopprobe | tee "$GITHUB_WORKSPACE/dist/desktopprobe-macos.txt"
 
-      - name: 把读数提交回仓库
+      - name: 把测试与读数提交回仓库
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/desktopprobe-macos.txt
-          git diff --cached --quiet || git commit -m "ci: macOS 原生探针读数 [skip ci]"
+          git add dist/macos-test.txt dist/desktopprobe-macos.txt
+          git diff --cached --quiet || git commit -m "ci: macOS 原生测试与探针读数 [skip ci]"
           git push
