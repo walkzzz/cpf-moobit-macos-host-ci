@@ -31,16 +31,32 @@ jobs:
 
       - name: 启动模拟器并安装
         run: |
-          set -euo pipefail
-          DEV="$(xcrun simctl list devices available | grep -m1 -E 'iPhone 15 \(' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
-          if [ -z "${DEV:-}" ]; then
-            DEV="$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | sed -E 's/.*\(([0-9A-Fa-f-]{36})\).*/\1/')"
-          fi
-          echo "DEV=$DEV"
+          set -euxo pipefail
+          xcrun simctl list devices available | head -40
+          DEV="$(python3 - <<'PY'
+import json, subprocess
+raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+data = json.loads(raw)["devices"]
+for runtime, devices in data.items():
+    if "iOS" not in runtime:
+        continue
+    for d in devices:
+        if d.get("isAvailable") and d["name"] == "iPhone 15":
+            print(d["udid"]); raise SystemExit
+for runtime, devices in data.items():
+    if "iOS" not in runtime:
+        continue
+    for d in devices:
+        if d.get("isAvailable") and d["name"].startswith("iPhone"):
+            print(d["udid"]); raise SystemExit
+PY
+)"
+          echo "DEV=[$DEV]"
+          test -n "$DEV"
           echo "DEV=$DEV" >> "$GITHUB_ENV"
           xcrun simctl boot "$DEV" || true
           xcrun simctl bootstatus "$DEV" -b
-          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 || true
           xcrun simctl install "$DEV" ios/build/CpfHost.app
           xcrun simctl launch "$DEV" com.cpf.moonbit.ioshost
 
@@ -52,13 +68,15 @@ jobs:
           ls -l dist/ios-gallery-393.png
 
       - name: 上传截图
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ios-gallery-393
           path: dist/ios-gallery-393.png
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - name: 把截图提交回仓库
+        if: success()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
