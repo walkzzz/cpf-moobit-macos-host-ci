@@ -67,6 +67,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase || true
           git add ci.log || true
           git diff --cached --quiet || git commit -m "ci: iOS 失败日志 [skip ci]" || true
           git push || true
@@ -76,6 +77,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git pull --rebase || true
           git add dist/ios-gallery-402.png
           git diff --cached --quiet || git commit -m "ci: iOS 宿主截图 [skip ci]"
           git push
