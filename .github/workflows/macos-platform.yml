@@ -1,3 +1,4 @@
+# macOS 宿主 CI：0.3.6 真时钟 触发
 name: macos-platform
 
 on:
