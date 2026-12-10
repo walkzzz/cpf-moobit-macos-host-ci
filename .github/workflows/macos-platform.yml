@@ -61,11 +61,24 @@ jobs:
         run: |
           bash examples/macos/build.sh
 
+      - name: 生成 Platform 探针单文件页
+        run: |
+          export PATH="$HOME/.moon/bin:$PATH"
+          cd platform
+          moon build --target js
+          python3 - <<'PY'
+          js = open('_build/js/debug/build/cmd/webprobe/webprobe.js').read()
+          html = open('demo/webprobe.html').read()
+          html = html.replace('<script src="./webprobe.js"></script>', '<script>\n' + js + '\n</script>')
+          open('/tmp/platform-probe.html', 'w').write(html)
+          print('PAGE /tmp/platform-probe.html', len(html), 'bytes')
+          PY
+
       - name: 宿主加载 Platform 探针并截图
         run: |
           mkdir -p "$GITHUB_WORKSPACE/dist"
           examples/macos/CpfHostMac \
-            --page "$GITHUB_WORKSPACE/platform/demo/platform-probe.html" \
+            --page /tmp/platform-probe.html \
             --shot "$GITHUB_WORKSPACE/dist/macos-platform-probe.png" \
             --width 412 --height 839
 
