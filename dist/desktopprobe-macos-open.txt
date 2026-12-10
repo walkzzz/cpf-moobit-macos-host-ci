@@ -1,0 +1,9 @@
+platform   : macos-native · macos
+screen     : 1024×768 · dpi scale 1
+orientation: Landscape
+mobile     : false
+open-url   : true
+capability : screen = Supported
+capability : open-url = Supported
+capability : haptics = Unsupported（No vibration motor on desktop）
+capability : filesystem = Experimental
