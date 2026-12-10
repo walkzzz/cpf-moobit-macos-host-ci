@@ -1,4 +1,4 @@
-# macOS 宿主 CI：0.3.6 真时钟 触发
+# macOS 宿主 CI：0.3.6 真时钟 + Platform 探针页
 name: macos-platform
 
 on:
@@ -23,9 +23,10 @@ jobs:
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
 
-      - name: 拉取 GitCode 上的 Platform
+      - name: 拉取 GitCode 上的 Platform 与 Examples
         run: |
           git clone --depth 1 https://gitcode.com/CPF-Moonbit/Platform.git platform
+          git clone --depth 1 https://gitcode.com/CPF-Moonbit/Examples.git examples
 
       - name: 工具链版本
         run: |
@@ -56,10 +57,22 @@ jobs:
           cd platform
           moon run --target native cmd/desktopprobe -- --open https://moonbitlang.cn/ | tee "$GITHUB_WORKSPACE/dist/desktopprobe-macos-open.txt"
 
+      - name: 编译 macOS 宿主
+        run: |
+          bash examples/macos/build.sh
+
+      - name: 宿主加载 Platform 探针并截图
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          examples/macos/CpfHostMac \
+            --page "$GITHUB_WORKSPACE/platform/demo/platform-probe.html" \
+            --shot "$GITHUB_WORKSPACE/dist/macos-platform-probe.png" \
+            --width 412 --height 839
+
       - name: 把测试与读数提交回仓库
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/macos-test.txt dist/desktopprobe-macos.txt dist/desktopprobe-macos-open.txt
-          git diff --cached --quiet || git commit -m "ci: macOS 原生测试与探针读数 [skip ci]"
+          git add dist/macos-test.txt dist/desktopprobe-macos.txt dist/desktopprobe-macos-open.txt dist/macos-platform-probe.png
+          git diff --cached --quiet || git commit -m "ci: macOS 原生测试、探针读数与 Platform 页截图 [skip ci]"
           git push
