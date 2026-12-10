@@ -47,10 +47,18 @@ jobs:
           cd platform
           moon run --target native cmd/desktopprobe | tee "$GITHUB_WORKSPACE/dist/desktopprobe-macos.txt"
 
+      - name: 真调一次 open-url
+        run: |
+          set -o pipefail
+          export PATH="$HOME/.moon/bin:$PATH"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cd platform
+          moon run --target native cmd/desktopprobe -- --open https://moonbitlang.cn/ | tee "$GITHUB_WORKSPACE/dist/desktopprobe-macos-open.txt"
+
       - name: 把测试与读数提交回仓库
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add dist/macos-test.txt dist/desktopprobe-macos.txt
+          git add dist/macos-test.txt dist/desktopprobe-macos.txt dist/desktopprobe-macos-open.txt
           git diff --cached --quiet || git commit -m "ci: macOS 原生测试与探针读数 [skip ci]"
           git push
